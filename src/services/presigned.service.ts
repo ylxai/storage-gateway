@@ -99,6 +99,46 @@ export async function generateR2PresignedUrl(
 }
 
 /**
+ * Generate presigned download URL for R2
+ */
+export async function generateR2PresignedDownloadUrl(
+  account: Account,
+  key: string,
+  expiresIn: number = 3600
+): Promise<string> {
+  const creds = account.credentials as any;
+  
+  return await generateR2SignedDownloadUrl(
+    creds.accountId,
+    creds.bucketName,
+    key,
+    creds.accessKeyId,
+    creds.secretAccessKey,
+    expiresIn
+  );
+}
+
+/**
+ * Generate presigned download URL for Sufy
+ */
+export async function generateSufyPresignedDownloadUrl(
+  account: Account,
+  key: string,
+  expiresIn: number = 3600
+): Promise<string> {
+  const creds = account.credentials as any;
+  
+  return await generateS3SignedDownloadUrl(
+    creds.region,
+    creds.bucketName,
+    key,
+    creds.accessKeyId,
+    creds.secretAccessKey,
+    expiresIn
+  );
+}
+
+/**
  * Generate presigned URL for Sufy
  */
 export async function generateSufyPresignedUrl(
@@ -145,7 +185,39 @@ async function generateR2SignedUrl(
   const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
   const region = 'auto';
   
-  return generateS3SignedUrl(region, bucket, key, accessKeyId, secretAccessKey, expiresIn, contentType, endpoint);
+  return generateS3SignedUrl(region, bucket, key, accessKeyId, secretAccessKey, expiresIn, contentType, endpoint, 'PUT');
+}
+
+/**
+ * Generate AWS Signature V4 presigned download URL for R2
+ */
+async function generateR2SignedDownloadUrl(
+  accountId: string,
+  bucket: string,
+  key: string,
+  accessKeyId: string,
+  secretAccessKey: string,
+  expiresIn: number
+): Promise<string> {
+  const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
+  const region = 'auto';
+  
+  return generateS3SignedUrl(region, bucket, key, accessKeyId, secretAccessKey, expiresIn, '', endpoint, 'GET');
+}
+
+/**
+ * Generate S3 presigned download URL
+ */
+async function generateS3SignedDownloadUrl(
+  region: string,
+  bucket: string,
+  key: string,
+  accessKeyId: string,
+  secretAccessKey: string,
+  expiresIn: number,
+  endpoint?: string
+): Promise<string> {
+  return generateS3SignedUrl(region, bucket, key, accessKeyId, secretAccessKey, expiresIn, '', endpoint, 'GET');
 }
 
 /**
@@ -159,7 +231,8 @@ async function generateS3SignedUrl(
   secretAccessKey: string,
   expiresIn: number,
   contentType: string,
-  endpoint?: string
+  endpoint?: string,
+  method: string = 'PUT'
 ): Promise<string> {
   const host = endpoint ? new URL(endpoint).host : `${bucket}.s3.${region}.amazonaws.com`;
   const date = new Date();
@@ -168,7 +241,7 @@ async function generateS3SignedUrl(
   
   const credentialScope = `${dateStamp}/${region}/s3/aws4_request`;
   const canonicalRequest = [
-    'PUT',
+    method,
     `/${key}`,
     `X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=${encodeURIComponent(accessKeyId + '/' + credentialScope)}&X-Amz-Date=${amzDate}&X-Amz-Expires=${expiresIn}&X-Amz-SignedHeaders=host`,
     `host:${host}`,

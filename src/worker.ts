@@ -35,6 +35,8 @@ import {
   handleCachedFileDelete,
   handleCacheInvalidate,
   handleCacheStats,
+  handlePresignedDownload,
+  handleBatchPresignedDownload,
 } from './handlers';
 
 import { jsonError } from './utils/response';
@@ -173,6 +175,14 @@ async function routeRequest(
   }
   if (path.startsWith('/download/') && method === 'GET') {
     return handleDownloadOriginal(env, path);
+  }
+
+  // Presigned Downloads
+  if (path.startsWith('/download/presigned/') && method === 'GET') {
+    return handlePresignedDownload(env, path, url);
+  }
+  if (path === '/download/batch/presigned' && method === 'POST') {
+    return handleBatchPresignedDownload(request, env);
   }
 
   // Cache Management
