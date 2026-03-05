@@ -265,7 +265,7 @@ export async function getCachedFileByKey(
     accountId: result.account_id as string,
     size: result.size as number,
     contentType: result.content_type as string,
-    uploadedAt: result.uploaded_at as number,
+    uploadedAt: result.created_at as number,
   };
 
   // Cache for next time

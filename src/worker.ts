@@ -173,16 +173,18 @@ async function routeRequest(
   if (path.startsWith('/file/') && method === 'DELETE') {
     return handleCachedFileDelete(env, path, url);
   }
-  if (path.startsWith('/download/') && method === 'GET') {
-    return handleDownloadOriginal(env, path);
-  }
 
-  // Presigned Downloads
+  // Presigned Downloads (must come before /download/)
   if (path.startsWith('/download/presigned/') && method === 'GET') {
     return handlePresignedDownload(env, path, url);
   }
   if (path === '/download/batch/presigned' && method === 'POST') {
     return handleBatchPresignedDownload(request, env);
+  }
+
+  // Original Downloads
+  if (path.startsWith('/download/') && method === 'GET') {
+    return handleDownloadOriginal(env, path);
   }
 
   // Cache Management
