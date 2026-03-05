@@ -29,6 +29,8 @@ import {
   handleRules,
   handlePresignedUrl,
   handleConfirmUpload,
+  handleBatchPresignedUrl,
+  handleBatchConfirmUpload,
 } from './handlers';
 
 import { jsonError } from './utils/response';
@@ -121,8 +123,14 @@ async function routeRequest(
   if (path === '/upload/presigned' && method === 'POST') {
     return handlePresignedUrl(request, env);
   }
+  if (path === '/upload/presigned/batch' && method === 'POST') {
+    return handleBatchPresignedUrl(request, env);
+  }
   if (path === '/upload/confirm' && method === 'POST') {
     return handleConfirmUpload(request, env);
+  }
+  if (path === '/upload/confirm/batch' && method === 'POST') {
+    return handleBatchConfirmUpload(request, env);
   }
 
   // Batch Upload
