@@ -184,12 +184,12 @@ async function generatePresignedUrlForFile(
   await createFileRecord(env.DB, {
     id: presignedData.fileId,
     key: presignedData.key,
+    filename: file.filename,
     url: '', // Will be updated on confirm
     provider: presignedData.provider,
     accountId: presignedData.accountId,
     size: file.size,
     contentType: file.contentType,
-    uploadedAt: Date.now(),
   });
 
   return presignedData;
