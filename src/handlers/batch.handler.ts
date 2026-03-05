@@ -181,130 +181,136 @@ async function processBatchImmediate(
   let failed = 0;
 
   // Process files with concurrency limit
-  const semaphore = new Array(options.concurrency).fill(0);
+  const executing = new Set<Promise<void>>();
 
   for (let i = 0; i < files.length; i++) {
-    const slot = await Promise.race(
-      semaphore.map((_, idx) =>
-        semaphore[idx] === 0
-          ? Promise.resolve(idx)
-          : new Promise<number>((resolve) => {
-              const check = () => {
-                const freeIdx = semaphore.findIndex((v) => v === 0);
-                if (freeIdx !== -1) resolve(freeIdx);
-                else setTimeout(check, 10);
-              };
-              check();
-            })
-      )
-    );
-
-    semaphore[slot]++;
-
     const file = files[i];
-    const filename = sanitizeFilename(file.name);
-    const folder = options.folder ? sanitizePath(options.folder) : undefined;
-    const key = folder ? `${folder}/${filename}` : filename;
-    const data = await file.arrayBuffer();
-    const contentType = file.type || getMimeType(filename);
-    const fileType = detectFileType(contentType);
-    const targetProvider = getDefaultProviderForFileType(fileType);
 
-    // Find target account
-    const targetAccount =
-      options.allAccounts.find((a) => a.isDefault && a.provider === targetProvider) ||
-      options.allAccounts.find((a) => a.provider === targetProvider);
+    const task = (async () => {
+      const filename = sanitizeFilename(file.name);
+      const folder = options.folder ? sanitizePath(options.folder) : undefined;
+      const key = folder ? `${folder}/${filename}` : filename;
+      const data = await file.arrayBuffer();
+      const contentType = file.type || getMimeType(filename);
+      const fileType = detectFileType(contentType);
+      const targetProvider = getDefaultProviderForFileType(fileType);
 
-    if (!targetAccount) {
-      semaphore[slot]--;
-      failed++;
-      results.push({
-        filename,
-        status: 'failed',
-        error: 'No suitable storage account found',
-      });
-      continue;
-    }
+      // Find target account
+      const targetAccount =
+        options.allAccounts.find((a) => a.isDefault && a.provider === targetProvider) ||
+        options.allAccounts.find((a) => a.provider === targetProvider);
 
-    try {
-      const result = await uploadWithFailover(
-        env,
-        targetAccount,
-        key,
-        data,
-        contentType,
-        options.vendorId,
-        targetProvider,
-        [],
-        options.allAccounts
-      );
-
-      // Create file record
-      const fileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      await env.DB.prepare(`
-        INSERT INTO files (id, key, account_id, provider, filename, size, content_type, url, thumbnail_url, backup_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-      `)
-        .bind(
-          fileId,
-          key,
-          result.accountId,
-          result.provider,
+      if (!targetAccount) {
+        failed++;
+        results.push({
           filename,
-          data.byteLength,
-          contentType,
-          result.url,
-          (result as any).thumbnailUrl || null
-        )
-        .run();
-
-      // Background backup
-      if (options.backupToR2 && (fileType === 'image' || fileType === 'video')) {
-        const backupAccount = options.allAccounts.find((a) => a.provider === 'r2');
-        if (backupAccount) {
-          options.ctx.waitUntil(
-            (async () => {
-              const backupResult = await handleBackup(
-                env,
-                targetAccount,
-                key,
-                data,
-                contentType,
-                options.vendorId,
-                options.allAccounts
-              );
-
-              if (backupResult) {
-                await env.DB.prepare(`
-                  UPDATE files 
-                  SET backup_url = ?, backup_account_id = ?, backup_status = 'completed'
-                  WHERE id = ?
-                `).bind(backupResult!.url, backupResult!.accountId, fileId).run();
-              }
-            })()
-          );
-        }
+          status: 'failed',
+          error: 'No suitable storage account found',
+        });
+        return;
       }
 
-      completed++;
-      results.push({
-        filename,
-        status: 'completed',
-        url: result.url,
-        thumbnailUrl: (result as any).thumbnailUrl,
-        originalUrl: (result as any).originalUrl || result.url,
-      });
-    } catch (error) {
-      failed++;
-      results.push({
-        filename,
-        status: 'failed',
-        error: error instanceof Error ? error.message : 'Upload failed',
-      });
-    } finally {
-      semaphore[slot]--;
+      try {
+        const result = await uploadWithFailover(
+          env,
+          targetAccount,
+          key,
+          data,
+          contentType,
+          options.vendorId,
+          targetProvider,
+          [],
+          options.allAccounts
+        );
+
+        // Create file record
+        const fileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        await env.DB.prepare(`
+          INSERT INTO files (id, key, account_id, provider, filename, size, content_type, url, thumbnail_url, backup_status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+        `)
+          .bind(
+            fileId,
+            key,
+            result.accountId,
+            result.provider,
+            filename,
+            data.byteLength,
+            contentType,
+            result.url,
+            (result as any).thumbnailUrl || null
+          )
+          .run();
+
+        // Background backup
+        if (options.backupToR2 && (fileType === 'image' || fileType === 'video')) {
+          const backupAccount = options.allAccounts.find((a) => a.provider === 'r2');
+          if (backupAccount) {
+            options.ctx.waitUntil(
+              (async () => {
+                try {
+                  const backupResult = await handleBackup(
+                    env,
+                    targetAccount,
+                    key,
+                    data,
+                    contentType,
+                    options.vendorId,
+                    options.allAccounts
+                  );
+
+                  if (backupResult) {
+                    await env.DB.prepare(`
+                      UPDATE files
+                      SET backup_url = ?, backup_account_id = ?, backup_status = 'completed'
+                      WHERE id = ?
+                    `).bind(backupResult!.url, backupResult!.accountId, fileId).run();
+                  }
+                } catch (err) {
+                  console.error(`Background backup failed for batch file ${fileId}:`, err);
+                  await env.DB.prepare(`
+                    UPDATE files
+                    SET backup_status = 'failed'
+                    WHERE id = ?
+                  `).bind(fileId).run();
+                }
+              })()
+            );
+          }
+        }
+
+        completed++;
+        results.push({
+          filename,
+          status: 'completed',
+          url: result.url,
+          thumbnailUrl: (result as any).thumbnailUrl,
+          originalUrl: (result as any).originalUrl || result.url,
+        });
+      } catch (error) {
+        failed++;
+        results.push({
+          filename,
+          status: 'failed',
+          error: error instanceof Error ? error.message : 'Upload failed',
+        });
+      }
+    })();
+
+    executing.add(task);
+
+    task.finally(() => {
+      executing.delete(task);
+    });
+
+    // Throttle if we hit concurrency limit
+    if (executing.size >= options.concurrency) {
+      await Promise.race(executing);
     }
   }
+
+  // Wait for all remaining tasks
+  await Promise.all(executing);
 
   return jsonResponse({
     success: true,

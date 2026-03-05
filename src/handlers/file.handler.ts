@@ -201,22 +201,32 @@ export async function handleUpload(
       if (backupAccount) {
         ctx.waitUntil(
           (async () => {
-            backupResult = await handleBackup(
-              env,
-              targetAccount!,
-              key,
-              data,
-              contentType,
-              vendorId,
-              allAccounts
-            );
+            try {
+              backupResult = await handleBackup(
+                env,
+                targetAccount!,
+                key,
+                data,
+                contentType,
+                vendorId,
+                allAccounts
+              );
 
-            if (backupResult) {
+              if (backupResult) {
+                await env.DB.prepare(`
+                  UPDATE files
+                  SET backup_url = ?, backup_account_id = ?, backup_status = 'completed'
+                  WHERE id = ?
+                `).bind(backupResult!.url, backupResult!.accountId, fileId).run();
+              }
+            } catch (err) {
+              console.error(`Background backup failed for file ${fileId}:`, err);
+              // Update status to failed so we know it didn't complete
               await env.DB.prepare(`
                 UPDATE files 
-                SET backup_url = ?, backup_account_id = ?, backup_status = 'completed'
+                SET backup_status = 'failed'
                 WHERE id = ?
-              `).bind(backupResult!.url, backupResult!.accountId, fileId).run();
+              `).bind(fileId).run();
             }
           })()
         );

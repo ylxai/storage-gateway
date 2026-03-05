@@ -19,3 +19,4 @@ export { handleRules } from './routing.handler';
 export { handlePresignedUrl, handleConfirmUpload, handleBatchPresignedUrl, handleBatchConfirmUpload } from './presigned.handler';
 export { handleCachedFile, handleCachedFileDelete, handleCacheInvalidate, handleCacheStats } from './cache.handler';
 export { handlePresignedDownload, handleBatchPresignedDownload } from './download.handler';
+export { handleRoot, handleTransform, handleAlbums } from './general.handler';

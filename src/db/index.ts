@@ -428,8 +428,20 @@ export async function getFile(db: D1Database, id: string): Promise<FileRecord | 
   return result ? mapFileRecord(result) : null;
 }
 
-export async function getFileByKey(db: D1Database, key: string): Promise<FileRecord | null> {
-  const result = await db.prepare('SELECT * FROM files WHERE key = ?').bind(key).first<RawFileRecord>();
+export async function getFileByKey(db: D1Database, key: string, vendorId?: string): Promise<FileRecord | null> {
+  // Since vendor_id is in accounts table, we join to filter by vendor if provided
+  let query = 'SELECT f.* FROM files f';
+  const bindings: any[] = [];
+
+  if (vendorId && vendorId !== 'default') {
+    query += ' JOIN accounts a ON f.account_id = a.id WHERE f.key = ? AND (a.vendor_id = ? OR a.vendor_id IS NULL)';
+    bindings.push(key, vendorId);
+  } else {
+    query += ' WHERE f.key = ?';
+    bindings.push(key);
+  }
+
+  const result = await db.prepare(query).bind(...bindings).first<RawFileRecord>();
   return result ? mapFileRecord(result) : null;
 }
 
