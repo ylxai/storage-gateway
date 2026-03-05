@@ -49,3 +49,8 @@ coverage/
 tmp/
 temp/
 *.tmp
+
+# Sensitive artifact files
+context
+sessions_context
+API_KEYS.md
