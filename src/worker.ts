@@ -31,6 +31,10 @@ import {
   handleConfirmUpload,
   handleBatchPresignedUrl,
   handleBatchConfirmUpload,
+  handleCachedFile,
+  handleCachedFileDelete,
+  handleCacheInvalidate,
+  handleCacheStats,
 } from './handlers';
 
 import { jsonError } from './utils/response';
@@ -160,15 +164,23 @@ async function routeRequest(
     return handleMultipartAbort(env, path);
   }
 
-  // File Operations
+  // File Operations (with caching)
   if (path.startsWith('/file/') && method === 'GET') {
-    return handleFile(env, path, url);
+    return handleCachedFile(env, path, url);
   }
   if (path.startsWith('/file/') && method === 'DELETE') {
-    return handleFileDelete(env, path, url);
+    return handleCachedFileDelete(env, path, url);
   }
   if (path.startsWith('/download/') && method === 'GET') {
     return handleDownloadOriginal(env, path);
+  }
+
+  // Cache Management
+  if (path === '/cache/invalidate' && method === 'POST') {
+    return handleCacheInvalidate(request, env);
+  }
+  if (path === '/cache/stats' && method === 'GET') {
+    return handleCacheStats(env);
   }
 
   // Stats & Settings

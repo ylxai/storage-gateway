@@ -8,6 +8,12 @@ binding = "DB"
 database_name = "storage-gateway-db"
 database_id = "637e1778-dafc-42fc-a62a-f51f1300525f"
 
+# KV Cache
+[[kv_namespaces]]
+binding = "CACHE"
+id = "4c17b29568cc42abad618aba344194c7"
+preview_id = "8e2cabe41c9941e59e7b8f37df600389"
+
 [vars]
 ENV = "development"
 

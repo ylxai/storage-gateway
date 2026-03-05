@@ -203,6 +203,7 @@ export interface PaginatedResponse<T> {
 
 export interface Env {
   DB: D1Database;
+  CACHE: KVNamespace;  // KV for caching
   ENV: string;
   
   // Security
