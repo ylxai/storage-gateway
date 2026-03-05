@@ -16,3 +16,4 @@ export {
   handleMultipartAbort,
 } from './multipart.handler';
 export { handleRules } from './routing.handler';
+export { handlePresignedUrl, handleConfirmUpload } from './presigned.handler';

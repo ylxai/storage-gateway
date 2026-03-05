@@ -39,13 +39,11 @@ export class CloudinaryProvider {
     const publicId = options?.publicId || this.extractPublicId(key);
     
     // Build signature
-    const paramsToSign: string[] = [];
-    paramsToSign.push(`folder=${folder}`);
-    paramsToSign.push(`public_id=${publicId}`);
-    paramsToSign.push(`timestamp=${timestamp}`);
-    
-    const signatureString = paramsToSign.sort().join('&') + this.apiSecret;
-    const signature = await this.sha1Hash(signatureString);
+    const signature = await this.generateSignature({
+      folder,
+      public_id: publicId,
+      timestamp: timestamp.toString(),
+    });
     
     // Build form data
     const formData = new FormData();
@@ -89,6 +87,16 @@ export class CloudinaryProvider {
       width: result.width,
       height: result.height,
     };
+  }
+
+  async generateSignature(params: Record<string, string>): Promise<string> {
+    const sortedParams = Object.keys(params)
+      .sort()
+      .map(key => `${key}=${params[key]}`)
+      .join('&');
+    
+    const signatureString = sortedParams + this.apiSecret;
+    return await this.sha1Hash(signatureString);
   }
   
   async download(key: string): Promise<ArrayBuffer> {

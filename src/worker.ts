@@ -27,6 +27,8 @@ import {
   handleMultipartComplete,
   handleMultipartAbort,
   handleRules,
+  handlePresignedUrl,
+  handleConfirmUpload,
 } from './handlers';
 
 import { jsonError } from './utils/response';
@@ -113,6 +115,14 @@ async function routeRequest(
   // File Upload (Single)
   if (path === '/upload' && method === 'POST') {
     return handleUpload(request, env, url, ctx);
+  }
+
+  // Presigned URL
+  if (path === '/upload/presigned' && method === 'POST') {
+    return handlePresignedUrl(request, env);
+  }
+  if (path === '/upload/confirm' && method === 'POST') {
+    return handleConfirmUpload(request, env);
   }
 
   // Batch Upload
